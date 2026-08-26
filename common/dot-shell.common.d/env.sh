@@ -1,0 +1,5 @@
+export PATH="$HOME/.local/bin:$PATH"
+export PATH="$HOME/.roswell/bin:$PATH"
+export PATH="$HOME/.cargo/bin:$PATH"
+export PATH="$HOME/.dotnet/tools:$PATH"
+export PATH="$HOME/.local/share/python/bin:$PATH"
