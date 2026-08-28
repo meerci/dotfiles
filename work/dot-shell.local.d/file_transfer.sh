@@ -1,16 +1,18 @@
-# init
-# nc --recv-only -l 8123 | tar -xzC .
-
 function send_file() {
-  local usage="usage: send_file [-s server_address] [-p port] [-v] <files or directories>"
+  local usage="usage: send_file [-s server_address] [-p port] [-v] [-c] <files or directories>"
   local server="-l"
   local port=8123
-  local verbose=''
-  while getopts "s:p:hv" arg; do
+  local vflag=''
+  local OPTIND=1 OPTARG arg
+
+  while getopts "s:p:chv" arg; do
     case $arg in
     s) server="${OPTARG}" ;;
     p) port="${OPTARG}" ;;
-    v) verbose='-v' ;;
+    v) vflag='v' ;;
+    c)
+      echo "try: nc -l ${port} | tar -xz -C ."
+      ;;
     h | ?)
       echo $usage
       return 1
@@ -20,14 +22,15 @@ function send_file() {
 
   shift $((OPTIND - 1))
 
-  # $@ is the files, $# is count of the files
   if [ $# -eq 0 ]; then
     echo $usage
     return 1
-  else
-    tar -czf ${verbose} - ${@} | nc ${server} ${port}
-    return $?
   fi
+
+  local tar_args=(-cz"${vflag}"f -)
+  [[ $OSTYPE == darwin* ]] && tar_args=(--no-xattrs --no-mac-metadata "${tar_args[@]}")
+
+  tar "${tar_args[@]}" -- "$@" | nc "${server}" "${port}"
 }
 
 function recv_file() {
@@ -35,13 +38,15 @@ function recv_file() {
   local server="-l"
   local directory='.'
   local port=8123
-  local verbose=''
+  local vflag=''
+  local OPTIND=1 OPTARG arg
+
   while getopts "d:s:p:hv" arg; do
     case $arg in
     s) server="${OPTARG}" ;;
     p) port="${OPTARG}" ;;
     d) directory="${OPTARG}" ;;
-    v) verbose='-v' ;;
+    v) vflag='v' ;;
     h | ?)
       echo $usage
       return 1
@@ -49,12 +54,10 @@ function recv_file() {
     esac
   done
 
-  if [ $(uname) = 'Darwin' ]; then
-    nc -d ${server} ${port} | tar -xzC ${verbose} ${directory}
-  else
-    nc --recv-only ${server} ${port} | tar -xzC ${verbose} ${directory}
-  fi
-  return $?
+  local nc_args=(-d)
+  [[ $OSTYPE == darwin* ]] || nc_args=(--recv-only)
+
+  nc "${nc_args[@]}" "${server}" "${port}" | tar -xz"${vflag}"C "${directory}"
 }
 
 send_file_diff() {
@@ -85,3 +88,4 @@ send_file_diff() {
 alias rf='recv_file'
 alias sf='send_file'
 alias sfd='send_file_diff'
+
