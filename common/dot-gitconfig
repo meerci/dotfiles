@@ -49,3 +49,5 @@
 	required = true
 [include]
   path = ~/.gitconfig.local
+[credential]
+	helper = store
